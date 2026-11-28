@@ -132,6 +132,15 @@ dump, or convert yours back to .bin/.cue, and try again.
 
 # Release notes per version, appended to README.txt.
 CHANGES = {
+    'v1.2': """\
+- Character select screens of Solo Play, Versus, Exam Practice, Team,
+  League, Tournament and Co-op are in English, with the text of the
+  Western release. Custom fighters from the diary keep their nicknames
+  there.
+- The "join in" line on the Solo Play screens is in English.
+- The translation credit on the title screen sits below the logo, where
+  displays with overscan still show it.
+""",
     'v1.1': """\
 - Cleaner redrawn graphics on the banners and Festival screens.
 - Official names for the last four Team Ups.

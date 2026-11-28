@@ -12,8 +12,8 @@ The build runs on Linux. It needs:
   contrib modules (`cv2.xphoto`, e.g. the pip package
   `opencv-contrib-python`).
 - Your dumps of the JP Evolution Disc and of *Rival Schools: United by
-  Fate (USA) (Disc 1) (Arcade Disc)* (SLUS-00681). The fight callouts are
-  taken from the USA disc.
+  Fate (USA) (Disc 1) (Arcade Disc)* (SLUS-00681). The fight callouts and
+  the character select sheet are taken from the USA disc.
 - The fonts the redraws use, in `/usr/share/fonts/TTF/`: DejaVu Sans
   Bold, DejaVu Sans Condensed Bold, DejaVu Serif, Roboto Condensed Bold,
   Inconsolata ExtraCondensed Black, and the Windows fonts Arial Bold,

@@ -27,6 +27,7 @@ python3 tools/build_fest.py
 python3 tools/build_festpics.py
 python3 tools/build_staff.py
 python3 tools/build_fight.py
+python3 tools/build_select.py
 python3 tools/build_pause.py
 python3 tools/build_editcm.py
 python3 tools/build_kanri.py

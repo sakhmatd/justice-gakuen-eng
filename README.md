@@ -42,12 +42,19 @@ and design work.
 - Pause menus, system messages, the EDIT Register and command cards.
 - School anthems (romaji and English) and the diary staff roll.
 - Fight callouts in diary-mode fights, taken from the USA release.
+- Character select screens of Solo Play, Versus, Exam Practice, Team,
+  League, Tournament and Co-op, with the text of the USA release. Custom
+  fighters from the diary show their nickname there.
 
 Out of scope (covered by the Western release):
 - Solo mode story (chapter cards, endings).
-- Versus and Team mode content.
+- Continue, challenger and result screens of the fighting modes.
 
 The loading-screen art is not translated, to keep the original art.
+
+To use a diary character in the fighting modes, register a finished diary
+save in EDIT Register on the mode select first. The EDIT cell on the
+character select only plays a sound until a character is registered.
 
 ## What is tested
 

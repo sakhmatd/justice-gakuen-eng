@@ -6,7 +6,10 @@ STEPSLUA is Lua source assigning STEPS = {...}.
 Each run gets its own copy of the config directory (memory cards, pcsx.json)
 in OUTDIR/_cfg, so several runs can go at once. No lock is needed:
 patch_bin.py renames a finished image into place, so a running emulator keeps
-its open file."""
+its open file.
+The emulator starts with only the pad in port 1 plugged in. The steps preamble
+plugs a digital pad into port 2, because the game disables its two-player
+modes without it."""
 import os, sys, subprocess, shutil
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 REDUX = os.path.join(ROOT, 'private/pcsx-redux/squashfs-root/AppRun')
@@ -33,7 +36,8 @@ def run(image, steps, outdir, extra=(), timeout=600):
     pre = os.path.join(os.path.abspath(outdir), '_steps.lua')
     if 'loadSaveState' in steps:
         steps += refresh_filetab(image, outdir)
-    open(pre, 'w').write(f'OUTDIR = "{os.path.abspath(outdir)}"\n' + steps)
+    open(pre, 'w').write(f'OUTDIR = "{os.path.abspath(outdir)}"\n'
+                         'PCSX.settings.pads[2].Connected = true\n' + steps)
     cfg = os.path.join(os.path.abspath(outdir), '_cfg')
     shutil.rmtree(cfg, ignore_errors=True)
     shutil.copytree(os.path.join(ROOT, 'private/pcsx-redux/cfg'), cfg)

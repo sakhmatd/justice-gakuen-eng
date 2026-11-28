@@ -12,6 +12,27 @@ Shared by the Festival minigames (MGAME01/02/03/05), the exam fights
   table (1P title, 2P title, item 1, item 2).
 - Title CLUT 28 (cyan), items CLUT 6 (yellow). Index 1 is the dark
   outline, 5-15 the face ramp (15 brightest).
+
+Also the Solo Play hint line of the idle player's side (the arcade "join
+in" message at the top of the character select, the episode card, the
+loading screen and the fight). The exe draws it from the same sheet.
+- Rect table: exe file 0x7408c, 12 records (u, v, w, h), one per message.
+  The rect is centred in a 128 px box, so w <= 128. It is drawn at double
+  height on the 480-line screens.
+- Art: one line per 16 rows at x 0-127, v = 84-196. Each line uses rows
+  v+2 to v+10: 8 rows of face (indices 3, 4, 5) and a shadow (index 7)
+  one px right and down. CLUT 0.
+- The sheet has an unused Latin line "PRESS START BUTTON" at v = 180.
+  Records 1 and 5 are pointed at it. The other lines are set in its
+  lettering: glyphs it holds are copied from it, the rest are HINT_NEW.
+- The game draws the count digits itself, in 8 px cells from the digit
+  row at v = 69. With x0 the left edge of the centred rect: message 10
+  has hundreds, tens and ones at x0 - 8, x0 and x0 + 8. Message 11 (a
+  count of 1) has the digit at x0 + 8 and its rect is drawn at x0 + 16.
+  Message 3 has one digit at x0 + 16. HINTS reserves that space (lead)
+  and pads the right side (tail) so that digit and text together sit at
+  the box centre.
+
 Reads tl/PAUSE.txt and private/unpacked/OVER.TIZ.lz. Patches the
 private/build copies of SIKENGO1/2 (build_examgfx.py), SKHAY (nick.py) and
 SLPS_012.40 (hook.py, build_title.py, build_sysmsg.py, build_fight.py), so
@@ -202,6 +223,104 @@ def build_all(tl, st=STYLE):
     return s, lines, ov, exe
 
 
+# ---- Solo Play hint line ----
+HINT_TAB = 0x7408c                       # exe file offset of the rect table
+HINT_DISC = bytes.fromhex('1854480b0074700b00a4580b0054600b1854480b0074700b'
+                          '0064580b0094600b00c4500b4084280b0084400b1d840d0b')
+HINT_H = 11
+HINT_SRC_V = 180                         # "PRESS START BUTTON"
+# Glyphs taken from that line: letter -> (x, cell width with the shadow).
+HINT_SRC = {'P': (0, 7), 'R': (7, 7), 'E': (14, 6), 'S': (20, 7), 'T': (62, 6),
+            'A': (48, 7), 'B': (70, 7), 'U': (77, 7), 'O': (96, 8), 'N': (104, 7)}
+# Glyphs the line lacks, as sheet indices ('.' = 0), 9 rows each.
+HINT_NEW = {
+    'C': '.43347. 4377347 337.337 337.77. 337.... 337.337 4354347 7433477 .77777.',
+    'G': '.43347. 4377347 337.337 337.77. 3373337 3377337 4354347 7433477 .77777.',
+    'H': '337.337 337.337 337.337 3333337 3377337 337.337 337.337 337.337 777.777',
+    'I': '337 337 337 337 337 337 337 337 777',
+    'J': '....337 ....337 ....337 ....337 ....337 337.337 3344337 .43347. .7777..',
+    'L': '337... 337... 337... 337... 337... 337... 333337 333337 777777',
+    'M': '337....337 3337..3337 3333733337 3343734337 3374347337 3377377337 '
+         '337.77.337 337....337 777....777',
+    'W': '337....337 337....337 337.37.337 3374347337 3343734337 3333733337 '
+         '3337773337 3377..7337 777....777',
+    '!': '337 337 337 337 337 337 777 337 777',
+}
+HINT_SPACE = 4                           # blank px between words
+# records, JP key, sheet row v, lead, tail. '#' in a key marks the count
+# digits drawn by the game; the EN text then starts with '# '.
+HINTS = [
+    ((3,), 'あと#コインを入れて!', 84, 28, 16),
+    ((6,), 'かかって来なさい!', 100, 0, 0),
+    ((11,), '#勝', 100, 4, 24),
+    ((0, 4), 'コインを入れて!', 116, 0, 0),
+    ((10,), '#連勝中!', 132, 20, 8),
+    ((9,), '挑戦者', 132, 0, 0),
+    ((8,), 'ちょっと待って!', 196, 0, 0),
+]
+
+
+def hint_glyphs(px):
+    """Letter -> 9-row index image (face and shadow)."""
+    g = {}
+    for ch, (x, w) in HINT_SRC.items():
+        a = px[HINT_SRC_V + 2:HINT_SRC_V + 11, x:x + w].copy()
+        # drop shadow pixels that belong to the neighbouring letter
+        f = np.pad(np.isin(a, (3, 4, 5)), ((1, 0), (1, 0)))
+        own = f[1:, :-1] | f[:-1, 1:] | f[:-1, :-1]
+        a[(a == 7) & ~own] = 0
+        g[ch] = a
+    for ch, rows in HINT_NEW.items():
+        g[ch] = np.array([[0 if c == '.' else int(c) for c in r] for r in rows.split()], np.uint8)
+        assert g[ch].shape[0] == 9, ch
+    return g
+
+
+def hint_line(text, glyphs):
+    """Index image of one line, 9 rows, letters set shadow to face."""
+    words = []
+    for word in text.split(' '):
+        miss = [c for c in word if c not in glyphs]
+        if miss: raise ValueError(f'hint {text!r}: no glyph for {"".join(miss)!r}')
+        words.append(np.hstack([glyphs[c] for c in word]))
+    gap = np.zeros((9, HINT_SPACE), np.uint8)
+    out = [words[0]]
+    for w in words[1:]: out += [gap, w]
+    return np.hstack(out)
+
+
+def build_hints(px, tl):
+    """Repaints the hint lines in px. Returns {record: (u, v, w, h)} and
+    {JP key: (record, rect)} for the previews."""
+    glyphs = hint_glyphs(px)
+    recs = {1: (0, HINT_SRC_V, 112, HINT_H), 5: (0, HINT_SRC_V, 112, HINT_H)}
+    lines = {}
+    nxt = {}
+    for nums, jp, v, lead, tail in HINTS:
+        en = tl[jp]
+        if '#' in jp:
+            if not en.startswith('# '): raise ValueError(f'hint {jp}: EN must start with "# "')
+            en = en[2:]
+        img = hint_line(en, glyphs)
+        if v not in nxt:
+            if not np.isin(px[v:v + HINT_H, :128], (0, 3, 4, 5, 6, 7)).all():
+                raise ValueError(f'hint row {v}: other art in the row')
+            px[v:v + HINT_H, :128] = 0
+            nxt[v] = 0
+        u, w = nxt[v], lead + img.shape[1] + tail
+        if u + w > 128: raise ValueError(f'hint row {v}: {en!r} ends at x {u + w} > 128')
+        px[v + 2:v + 11, u + lead:u + lead + img.shape[1]] = img
+        nxt[v] = u + w + 2
+        for n in nums: recs[n] = (u, v, w, HINT_H)
+        lines[jp] = (nums[0], recs[nums[0]])
+    return recs, lines
+
+
+def patch_hint_table(d, disc, recs):
+    if disc[HINT_TAB:HINT_TAB + 48] != HINT_DISC: raise ValueError('hint rect table not at 0x7408c')
+    for n, r in recs.items(): d[HINT_TAB + 4 * n:HINT_TAB + 4 * n + 4] = bytes(r)
+
+
 def tim_load():
     return bytearray(open('private/unpacked/OVER.TIZ.lz', 'rb').read())
 
@@ -245,6 +364,7 @@ def main():
     used = sum(not f for row in s.free for f in row)
     d = tim_load(); px = tim_px(d)
     px[0:STRIP_ROWS * CH, STRIP_U:STRIP_U + 2 * CW] = s.px
+    hrecs, hlines = build_hints(px, tl)
     tim_store(d, px)
     comp = lz.compress(bytes(d))
     if len(comp) > SECTORS * 2048: raise ValueError(f'OVER.TIZ {len(comp)} bytes > {SECTORS} sectors')
@@ -264,15 +384,17 @@ def main():
         d2 = bytearray(open(bp if os.path.exists(bp) else src, 'rb').read())
         check_block(d2, disc, name)
         n = patch_block(d2, name, exe if name.startswith('SLPS') else ov)
+        if name.startswith('SLPS'): patch_hint_table(d2, disc, hrecs)
         out[name] = d2
     if not check:
         open('private/build/OVER.TIZ.lz', 'wb').write(d)
         open('private/build/OVER.TIZ', 'wb').write(comp)
         for name, d2 in out.items(): open('private/build/' + name, 'wb').write(d2)
-    if png: previews(s, lines)
+    if png: previews(s, lines); hint_previews(px, hlines)
     print(f'pause: {used} of {2 * STRIP_ROWS} cells, OVER.TIZ {len(comp)} bytes '
           f'({-(-len(comp) // 2048)} sectors), records ov {sum(map(len, ov))} '
-          f'exe {sum(map(len, exe))} bytes' + (' (check only)' if check else ''))
+          f'exe {sum(map(len, exe))} bytes, hint records {len(hrecs)}'
+          + (' (check only)' if check else ''))
 
 
 def clut(d, c):
@@ -312,6 +434,46 @@ def previews(s, lines, out='private/re/festprac/pause'):
     Image.fromarray(np.vstack([a, b]).astype(np.uint8)).save(out + '/preview.png')
     rgb, _ = clut(d, CLUT_ITEM)
     Image.fromarray(rgb[s.px].astype(np.uint8)).resize((96 * 2, 204 * 2), Image.NEAREST).save(out + '/strip.png')
+
+
+def hint_box(px, d, bg, rec, n=None, count=0):
+    """Draws one hint message on bg (22 x 128 RGB) like the exe: the rect
+    centred in 128 px at double height, then the count digits."""
+    u, v, w, h = rec
+    x0 = (128 - w) // 2
+    def put(x, u, v, w, h):
+        a, b = max(x, 0), min(x + w, 128)
+        draw(bg, np.repeat(px[v:v + h, u + a - x:u + b - x], 2, 0), a, 0, d, 0)
+    put(x0 + (16 if n == 11 else 0), u, v, w, h)
+    cells = {3: [(16, count % 10)], 11: [(8, 1)],
+             10: [(-8, count // 100), (0, count // 10 % 10), (8, count % 10)]}.get(n, [])
+    for i, (dx, dig) in enumerate(cells):
+        if n == 10 and dig == 0 and count < 10 ** (2 - i): continue   # leading zero
+        put(x0 + dx, 8 * ((dig + 9) % 10), 69, 8, 11)
+
+
+def hint_previews(px, hlines, out='private/re/festprac/pause'):
+    """Sheet before and after, and each message as drawn (hint.png)."""
+    os.makedirs(out, exist_ok=True)
+    d = tim_load(); px0 = tim_px(d)
+    def sheet(p):
+        a = np.full((128, 128, 3), 48, np.float32)
+        draw(a, p[80:208, :128], 0, 0, d, 0)
+        return a
+    bgp = out + '/hint_bg.png'           # 128 x 22 crop behind the line, if present
+    bg0 = (np.asarray(Image.open(bgp).convert('RGB'), np.float32) if os.path.exists(bgp)
+           else np.full((22, 128, 3), 48, np.float32))
+    msgs = [(1, (0, HINT_SRC_V, 112, HINT_H), 0)]
+    for jp, (n, rec) in hlines.items():
+        msgs.append((n, rec, 2 if n == 3 else 3))
+        if n == 10: msgs.append((n, rec, 12))
+    cols = np.zeros((128, 264, 3), np.float32)
+    for i, (n, rec, count) in enumerate(sorted(msgs)):
+        b = bg0.copy(); hint_box(px, d, b, rec, n, count)
+        y, x = 2 + 25 * (i % 5), 2 + 132 * (i // 5)
+        cols[y:y + 22, x:x + 128] = b
+    im = np.hstack([sheet(px0), sheet(px), cols]).astype(np.uint8)
+    Image.fromarray(im).save(out + '/hint.png')
 
 
 if __name__ == '__main__':

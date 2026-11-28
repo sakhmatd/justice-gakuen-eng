@@ -10,3 +10,21 @@ JP: 戻る
 EN: Back
 JP: モードメニューに戻る
 EN: Back to Mode Menu
+# Solo Play hint line of the idle side (same sheet). '#' marks the count
+# digits drawn by the game; the EN text then starts with "# ". The line
+# スタートボタンを押して! uses the sheet's own "PRESS START BUTTON".
+# Letters: A B C E G H I J L M N O P R S T U W and "!".
+JP: コインを入れて!
+EN: INSERT COIN
+JP: あと#コインを入れて!
+EN: # MORE COINS
+JP: かかって来なさい!
+EN: JOIN US
+JP: ちょっと待って!
+EN: PLEASE WAIT!
+JP: 挑戦者
+EN: CHALLENGER
+JP: #連勝中!
+EN: # WINS
+JP: #勝
+EN: # WIN
